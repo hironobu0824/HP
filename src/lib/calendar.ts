@@ -14,6 +14,8 @@ export type LiveEvent = {
   closesAt: string | null; // 終演時刻 HH:mm
   price: string | null;
   ticketUrl: string | null; // http または https のみ
+  performers: string | null; // 「、」区切りの出演者
+  links: string[]; // 説明欄の URL（http または https のみ）
   description: string | null; // 上記以外の説明欄のプレーンテキスト
 };
 
@@ -98,7 +100,7 @@ export function toLiveEvent(item: GoogleEvent): LiveEvent | null {
 }
 
 function cacheKey(range: ScheduleRange): string {
-  return typeof range === "string" ? `schedule:v7:${range}` : `schedule:v7:month:${range.month}`;
+  return typeof range === "string" ? `schedule:v8:${range}` : `schedule:v8:month:${range.month}`;
 }
 
 function timeWindow(range: ScheduleRange, now: Date): { timeMin: string; timeMax?: string } {

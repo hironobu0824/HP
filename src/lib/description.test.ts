@@ -46,6 +46,8 @@ describe("parseDescription", () => {
       closesAt: null,
       price: "1,500円",
       ticketUrl: "https://example.com/t",
+      performers: null,
+      links: [],
       description: "グッズ販売あり",
     });
   });
@@ -63,6 +65,8 @@ describe("parseDescription", () => {
       closesAt: null,
       price: null,
       ticketUrl: null,
+      performers: null,
+      links: [],
       description: null,
     });
   });
@@ -77,7 +81,9 @@ describe("parseDescription", () => {
       closesAt: "21:30",
       price: "2,000円",
       ticketUrl: null,
-      description: "漫才バトル開催！ (全席自由)ご予約はこちら",
+      performers: null,
+      links: [],
+      description: "漫才バトル開催！ ご予約はこちら",
     });
   });
 
@@ -134,6 +140,52 @@ describe("parseDescription", () => {
     expect(parseDescription("開演: 18:00\n昼の部 開演12:00").openAt).toBe("18:00");
   });
 
+  it("時刻が先の書き方を読み取る", () => {
+    expect(parseDescription("20:45開場　21:00開演")).toMatchObject({ doorsAt: "20:45", openAt: "21:00", description: null });
+    expect(parseDescription("開場19:00開演19:30")).toMatchObject({ doorsAt: "19:00", openAt: "19:30", description: null });
+  });
+
+  it("時刻の後の「頃」と料金の後の括弧書きを取り除き、飾りだけの行を消す", () => {
+    expect(
+      parseDescription("♨️開場 19:45 / 開演 20:00 / 終演 21:30頃\n♨️料金 1500円(現金のみ)\n\n物販あり"),
+    ).toMatchObject({ closesAt: "21:30", price: "1500円", description: "物販あり" });
+  });
+
+  it("見出しの下に並んだ出演者を読み取る", () => {
+    expect(parseDescription("🎈出演者🎈\nほろよい飯店\nゆう坊\nクリストファー\n\n物販あり")).toMatchObject({
+      performers: "ほろよい飯店、ゆう坊、クリストファー",
+      description: "物販あり",
+    });
+  });
+
+  it("見出しと同じ行の出演者を読み取る", () => {
+    expect(parseDescription("開演19:30\n出演者：センプウジン、イサカ・ジン、クリストファー")).toMatchObject({
+      performers: "センプウジン、イサカ・ジン、クリストファー",
+      description: null,
+    });
+    expect(
+      parseDescription('<dl><dt>会場　高円寺ジュンジョー</dt></dl><dl><dt>出演者　ベンジェンス、ゆう坊</dt></dl>'),
+    ).toMatchObject({ venue: "高円寺ジュンジョー", performers: "ベンジェンス、ゆう坊", description: null });
+  });
+
+  it("出演者についての文は出演者として読まない", () => {
+    expect(parseDescription("出演者が変更になる場合があります")).toMatchObject({
+      performers: null,
+      description: "出演者が変更になる場合があります",
+    });
+  });
+
+  it("説明文の URL をリンクに移し、「ご予約はこちら」も消す", () => {
+    expect(
+      parseDescription(
+        'チェキ撮影ありご予約はこちら<a href="https://t.co/abc">https://tiget.net/x</a><br>https://example.com/a https://t.co/abc',
+      ),
+    ).toMatchObject({
+      links: ["https://t.co/abc", "https://example.com/a"],
+      description: "チェキ撮影あり",
+    });
+  });
+
   it("区切りのない語は項目として読まない", () => {
     expect(parseDescription("料金表はこちら").price).toBeNull();
     expect(parseDescription("料金表はこちら").description).toBe("料金表はこちら");
@@ -169,6 +221,8 @@ describe("parseDescription", () => {
       closesAt: null,
       price: null,
       ticketUrl: null,
+      performers: null,
+      links: [],
       description: "開場: 未定\nチケット: 当日券のみ",
     });
   });
@@ -187,6 +241,8 @@ describe("parseDescription", () => {
       closesAt: null,
       price: null,
       ticketUrl: null,
+      performers: null,
+      links: [],
       description: null,
     });
   });

@@ -16,6 +16,8 @@ const event = (overrides: Partial<LiveEvent> = {}): LiveEvent => ({
   closesAt: null,
   price: "1,500円",
   ticketUrl: null,
+  performers: null,
+  links: [],
   description: null,
   ...overrides,
 });

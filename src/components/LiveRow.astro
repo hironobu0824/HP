@@ -37,6 +37,33 @@ const description = event.description ? splitForPreview(event.description) : nul
       </dd>
       <dt class="md:text-xs">料金</dt>
       <dd>{event.price || "未定"}</dd>
+      {
+        event.performers && (
+          <>
+            <dt class="md:text-xs">出演者</dt>
+            <dd>{event.performers}</dd>
+          </>
+        )
+      }
+      {
+        event.links.length > 0 && (
+          <>
+            <dt class="md:text-xs">リンク</dt>
+            <dd class="grid gap-1">
+              {event.links.map((link) => (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="break-all text-accent underline"
+                >
+                  {link}
+                </a>
+              ))}
+            </dd>
+          </>
+        )
+      }
     </dl>
     {
       description &&

@@ -5,6 +5,8 @@ export type ParsedDescription = {
   closesAt: string | null;
   price: string | null;
   ticketUrl: string | null;
+  performers: string | null;
+  links: string[];
   description: string | null;
 };
 
@@ -39,7 +41,7 @@ function stripTags(raw: string): string {
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
     .replace(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>[\s\S]*?<\/a\s*>/gi, "$1")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li)\s*>/gi, "\n")
+    .replace(/<\/(p|div|li|dt|dd|dl)\s*>/gi, "\n")
     .replace(/<[^>]*>/g, "");
 }
 
@@ -70,21 +72,25 @@ function normalizeTime(value: string): string | null {
 
 const DIGITS = "[0-9０-９]";
 const JAPANESE_TIME = `(${DIGITS}{1,2})時(?:(${DIGITS}{1,2})分|(半))?`;
+// 「21:30頃」の「頃」は時刻と一緒に取り除く
+const APPROX = "(?:頃|ごろ)?";
 
 type Extracted = { value: string | null; text: string };
 
 // 読み取った部分は表の項目に出すため、説明文からは取り除く
 function extractTime(label: string, text: string): Extracted {
-  const clock = new RegExp(
-    `${label}(?:時間|時刻)?\\s*[:：]?\\s*(${DIGITS}{1,2}[:：]${DIGITS}{2})`,
-  ).exec(text);
+  const time = `(${DIGITS}{1,2}[:：]${DIGITS}{2})`;
+  // 「20:45開場 21:00開演」のように時刻が先の書き方。「開場19:00開演19:30」の 19:00 は開場の時刻なので読まない
+  const clock =
+    new RegExp(`(?<!(?:開場|開演|終演)(?:時間|時刻)?\\s*[:：]?\\s*)${time}${label}`).exec(text) ??
+    new RegExp(`${label}(?:時間|時刻)?\\s*[:：]?\\s*${time}${APPROX}`).exec(text);
   const clockValue = clock?.[1] ? normalizeTime(clock[1]) : null;
   if (clock && clockValue) return { value: clockValue, text: text.replace(clock[0], "") };
 
   // 「19時開演」「開演19時30分」のような書き方
   const japanese =
     new RegExp(`${JAPANESE_TIME}\\s*${label}`).exec(text) ??
-    new RegExp(`${label}(?:時間|時刻)?\\s*[:：]?\\s*${JAPANESE_TIME}`).exec(text);
+    new RegExp(`${label}(?:時間|時刻)?\\s*[:：]?\\s*${JAPANESE_TIME}${APPROX}`).exec(text);
   if (!japanese?.[1]) return { value: null, text };
   const minutes = japanese[3] ? "30" : (japanese[2] ?? "00").padStart(2, "0");
   const value = normalizeTime(`${japanese[1]}:${minutes}`);
@@ -93,10 +99,12 @@ function extractTime(label: string, text: string): Extracted {
 
 const YEN = "[0-9０-９][0-9０-９,，]*円";
 const PRICE_TYPE = "会場|配信|前売り?|当日|一般|学生";
+// 「1500円(現金のみ)」の括弧書きは料金と一緒に取り除く
+const PRICE_NOTE = "(?:[ \\t　]*[(（][^)）\\n]*[)）])?";
 
 // 賞金などの金額を料金と誤読しないよう、料金とわかる語や記号が直前にあるものだけを読む
 function extractPrice(text: string): Extracted {
-  const typePattern = new RegExp(`(${PRICE_TYPE})(?:券|チケット)?\\s*[:：]?\\s*(${YEN})`, "g");
+  const typePattern = new RegExp(`(${PRICE_TYPE})(?:券|チケット)?\\s*[:：]?\\s*(${YEN})${PRICE_NOTE}`, "g");
   const byType = [...text.matchAll(typePattern)];
   if (byType.length > 0) {
     return {
@@ -105,10 +113,51 @@ function extractPrice(text: string): Extracted {
     };
   }
 
-  const general = new RegExp(`(?:🎫|🎟️?|料金|入場料|チケット代?)\\s*[:：]?\\s*(${YEN})`).exec(text);
+  const general = new RegExp(`(?:🎫|🎟️?|料金|入場料|チケット代?)\\s*[:：]?\\s*(${YEN})${PRICE_NOTE}`).exec(text);
   return general?.[1]
     ? { value: general[1], text: text.replace(general[0], "") }
     : { value: null, text };
+}
+
+const DECORATION = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu;
+const DECORATIONS = String.raw`(?:[\p{Extended_Pictographic}\uFE0F\u200D【】■□●○◆◇★☆＜＞<>\[\]［］]|[^\S\n])*`;
+const PERFORMERS_HEADING = new RegExp(
+  // 「出演者が変更になる場合…」のような文は見出しとして読まない
+  String.raw`^${DECORATIONS}出演者${DECORATIONS}[:：]?[^\S\n]*(?![がはのにをもへとで])(.*)$`,
+  "mu",
+);
+
+// 「出演者」の行から出演者を読む。同じ行に名前がなければ、空行までの各行を 1 人として読む
+function extractPerformers(text: string): Extracted {
+  const heading = PERFORMERS_HEADING.exec(text);
+  if (!heading) return { value: null, text };
+
+  const start = heading.index;
+  let end = start + heading[0].length;
+  let names = [heading[1].trim()].filter(Boolean);
+  if (names.length === 0) {
+    const following = text.slice(end).split("\n").slice(1);
+    const block = following.findIndex((line) => line.trim() === "");
+    names = following.slice(0, block === -1 ? undefined : block).map((line) => line.trim());
+    end += names.reduce((length, line, index) => length + following[index].length + 1, 0);
+  }
+  if (names.length === 0) return { value: null, text };
+  return { value: names.join("、"), text: text.slice(0, start) + text.slice(end) };
+}
+
+// 説明文の URL をリンクの項目に移す。「ご予約はこちら」のような案内も一緒に消す
+function extractLinks(text: string): { links: string[]; text: string } {
+  const links = [...text.matchAll(URL_PATTERN)]
+    .map((match) => toHttpUrl(match[0]))
+    .filter((url): url is string => url !== null);
+  if (links.length === 0) return { links, text };
+  return {
+    links: [...new Set(links)],
+    text: text.replace(
+      new RegExp(String.raw`(?:(?:ご|お)?(?:予約|購入|申し?込み?|詳細)(?:は|の)?(?:こちら|コチラ)[^\S\n]*[:：→▶👉]*[^\S\n]*)?` + URL_PATTERN.source, "g"),
+      (match) => (toHttpUrl(match.replace(/^[^h]*/, "")) ? "" : match),
+    ),
+  };
 }
 
 // 項目を取り除いたあとに残る記号と空行を片付ける
@@ -122,7 +171,8 @@ function cleanUpRemainder(text: string): string {
         .replace(/[ \t　]{2,}/g, " ")
         .replace(/^[\s/／|｜・、,]+|[\s/／|｜・、,]+$/g, ""),
     )
-    .filter(Boolean)
+    // 項目を取り除いて絵文字や記号だけになった行（「♨️」など）は消す
+    .filter((line) => line.replace(DECORATION, "").replace(/[\s/／|｜・、,]/g, "") !== "")
     .join("\n");
 }
 
@@ -134,12 +184,18 @@ export function parseDescription(raw: string | undefined): ParsedDescription {
     closesAt: null,
     price: null,
     ticketUrl: null,
+    performers: null,
+    links: [],
     description: null,
   };
   if (!raw) return parsed;
 
+  // 出演者は複数行にわたるため、行ごとに読む前に取り出す
+  const performers = extractPerformers(toPlainText(raw));
+  parsed.performers = performers.value;
+
   const rest: string[] = [];
-  for (const line of toPlainText(raw).split("\n")) {
+  for (const line of performers.text.split("\n")) {
     const match = /^\s*(会場|場所|開場|開演|終演|入り|料金|チケット)(?:時間|時刻)?(?:\s*[:：]\s*|\s+)(.+?)\s*$/.exec(line);
     const label = match?.[1];
     const value = match?.[2] ?? "";
@@ -177,8 +233,12 @@ export function parseDescription(raw: string | undefined): ParsedDescription {
   parsed.openAt ??= applyExtraction((text) => extractTime("開演", text));
   parsed.closesAt ??= applyExtraction((text) => extractTime("終演", text));
   parsed.price ??= applyExtraction(extractPrice);
+  const links = extractLinks(remainder);
+  parsed.links = links.links;
+  remainder = links.text;
 
-  parsed.description = (remainder === before ? remainder : cleanUpRemainder(remainder)) || null;
+  const changed = remainder !== before || parsed.performers !== null;
+  parsed.description = (changed ? cleanUpRemainder(remainder) : remainder) || null;
   return parsed;
 }
 
