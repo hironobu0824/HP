@@ -43,6 +43,14 @@ GitHub ──(push で自動デプロイ)──> Cloudflare Workers
 
 各種リンク（コンビの YouTube、2 人の X と Instagram、高橋の大喜利 YouTube）はトップの LINKS に置き、`src/data/links.ts` で管理する。
 
+## 検索エンジン向けの情報
+
+トップページのタイトル、説明文、構造化データ（JSON-LD）は `src/lib/seo.ts` で、
+プロフィールの Markdown と `src/data/links.ts` から組み立てる。値を二重に管理しない。
+
+- タイトルと説明文には「お笑いコンビ」、所属事務所、メンバー名を入れ、同名の人物や作品と区別する
+- JSON-LD は `WebSite` と `PerformingGroup`（メンバーは `Person`）。SNS は `sameAs` に入れる
+
 ## ライブ情報の取得
 
 `src/lib/calendar.ts` に実装し、ページから直接呼ぶ。公開 API は作らない。

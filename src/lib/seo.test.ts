@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { homeJsonLd, homeMeta, serializeJsonLd, shortCompanyName, toIsoDate, type SeoInput } from "./seo";
+
+const input: SeoInput = {
+  siteName: "クリストファー",
+  siteNameEn: "CHRISTOPHER",
+  siteUrl: new URL("https://example.com/"),
+  imageUrl: new URL("https://example.com/og.jpg"),
+  profile: {
+    items: [
+      { label: "結成", value: "2026年7月21日" },
+      { label: "所属", value: "株式会社ワタナベエンターテインメント" },
+    ],
+    members: [
+      {
+        name: "齊藤木曜日",
+        items: [
+          { label: "生年月日", value: "1998年1月13日" },
+          { label: "出身地", value: "山梨県" },
+        ],
+      },
+      { name: "高橋", items: [] },
+    ],
+  },
+  groupLinks: ["https://youtube.com/channel/combo"],
+  memberLinks: [{ name: "齊藤木曜日", links: ["https://x.com/saitou"] }],
+};
+
+it("toIsoDate は「年月日」表記の日付を ISO 8601 にする", () => {
+  expect(toIsoDate("2026年7月21日")).toBe("2026-07-21");
+  expect(toIsoDate("1998年12月3日")).toBe("1998-12-03");
+  expect(toIsoDate("2026年7月")).toBeUndefined();
+  expect(toIsoDate(undefined)).toBeUndefined();
+});
+
+it("shortCompanyName は前後の法人格を外す", () => {
+  expect(shortCompanyName("株式会社ワタナベエンターテインメント")).toBe("ワタナベエンターテインメント");
+  expect(shortCompanyName("ワタナベ株式会社")).toBe("ワタナベ");
+  expect(shortCompanyName("ワタナベ")).toBe("ワタナベ");
+});
+
+describe("homeMeta", () => {
+  it("タイトルと説明文に、コンビであること、事務所、メンバー名を入れる", () => {
+    const { title, description } = homeMeta(input);
+    expect(title).toBe("クリストファー（お笑いコンビ）公式サイト | ワタナベエンターテインメント");
+    expect(description).toBe(
+      "ワタナベエンターテインメント所属のお笑いコンビ「クリストファー」（齊藤木曜日・高橋）の公式サイト。" +
+        "ライブの出演情報、プロフィール、各種リンクを掲載しています。",
+    );
+  });
+
+  it("所属がなければ事務所名を省く", () => {
+    const { title, description } = homeMeta({ ...input, profile: { items: [], members: [] } });
+    expect(title).toBe("クリストファー（お笑いコンビ）公式サイト");
+    expect(description.startsWith("お笑いコンビ「クリストファー」の公式サイト。")).toBe(true);
+  });
+});
+
+describe("homeJsonLd", () => {
+  const [website, group] = homeJsonLd(input)["@graph"] as Record<string, unknown>[];
+
+  it("サイトとコンビを結びつける", () => {
+    expect(website).toMatchObject({ "@type": "WebSite", url: "https://example.com/", publisher: { "@id": "https://example.com/#group" } });
+    expect(group).toMatchObject({
+      "@type": "PerformingGroup",
+      "@id": "https://example.com/#group",
+      name: "クリストファー",
+      alternateName: "CHRISTOPHER",
+      foundingDate: "2026-07-21",
+      image: "https://example.com/og.jpg",
+      sameAs: ["https://youtube.com/channel/combo"],
+    });
+  });
+
+  it("メンバーに生年月日、出身地、所属、SNS を入れ、分からない項目は省く", () => {
+    const [saitou, takahashi] = group.member as Record<string, unknown>[];
+    expect(saitou).toEqual({
+      "@type": "Person",
+      name: "齊藤木曜日",
+      jobTitle: "お笑い芸人",
+      birthDate: "1998-01-13",
+      birthPlace: { "@type": "Place", name: "山梨県" },
+      affiliation: { "@type": "Organization", name: "株式会社ワタナベエンターテインメント" },
+      memberOf: { "@id": "https://example.com/#group" },
+      sameAs: ["https://x.com/saitou"],
+    });
+    expect(takahashi).not.toHaveProperty("birthDate");
+    expect(takahashi).not.toHaveProperty("sameAs");
+  });
+});
+
+it("serializeJsonLd は < をエスケープし、JSON としては元の値に戻る", () => {
+  const text = serializeJsonLd({ name: "</script><b>" });
+  expect(text).not.toContain("<");
+  expect(JSON.parse(text)).toEqual({ name: "</script><b>" });
+});
