@@ -16,6 +16,7 @@ import {
 } from "../data/links";
 import Layout from "../layouts/Layout.astro";
 import { loadSchedule } from "../lib/schedule";
+import { homeJsonLd, homeMeta, OG_IMAGE_PATH, serializeJsonLd } from "../lib/seo";
 
 export const prerender = false;
 
@@ -25,9 +26,21 @@ const [upcoming, past, profile] = await Promise.all([
   getEntry("profile", "index"),
 ]);
 if (!profile) throw new Error("src/content/profile/index.md がありません");
+
+const seo = {
+  siteName: SITE_NAME,
+  siteNameEn: SITE_NAME_EN,
+  siteUrl: new URL("/", Astro.site),
+  imageUrl: new URL(OG_IMAGE_PATH, Astro.site),
+  profile: profile.data,
+  groupLinks: comboLinks,
+  memberLinks,
+};
+const meta = homeMeta(seo);
 ---
 
-<Layout>
+<Layout fullTitle={meta.title} description={meta.description}>
+  <script is:inline slot="head" type="application/ld+json" set:html={serializeJsonLd(homeJsonLd(seo))} />
   <section class="mx-auto md:max-w-3xl">
     <div class="relative overflow-hidden">
       <Image
