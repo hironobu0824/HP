@@ -4,20 +4,13 @@ import "../styles/global.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
 import { GROUP_KIND, SITE_CONTENTS, SITE_NAME } from "../data/links";
-import { OG_IMAGE_PATH } from "../lib/seo";
+import { ogImageUrl } from "../lib/seo";
 
-type Props = (
-  | {
-      /** ページ名。「{ページ名} | {サイト名} 公式サイト」になる */
-      title?: string;
-      fullTitle?: never;
-    }
-  | {
-      /** ページ名を付けず、タイトル全体をこの文字列にする（トップページ用） */
-      fullTitle: string;
-      title?: never;
-    }
-) & {
+type Props = {
+  /** ページ名。「{ページ名} | {サイト名} 公式サイト」になる */
+  title?: string;
+  /** タイトル全体をこの文字列にする（トップページ用）。空でなければ title より優先する */
+  fullTitle?: string;
   description?: string;
   noindex?: boolean;
 };
@@ -31,7 +24,7 @@ const {
 
 const pageTitle = fullTitle || (title ? `${title} | ${SITE_NAME} 公式サイト` : `${SITE_NAME} 公式サイト`);
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const image = new URL(OG_IMAGE_PATH, Astro.site);
+const image = ogImageUrl(Astro.site);
 ---
 
 <!doctype html>
