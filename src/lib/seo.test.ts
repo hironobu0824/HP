@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { homeJsonLd, homeMeta, serializeJsonLd, shortCompanyName, toIsoDate, type SeoInput } from "./seo";
+import { memberLinks } from "../data/links";
+import { homeJsonLd, homeMeta, SEO_LABELS, serializeJsonLd, shortCompanyName, toIsoDate, type SeoInput } from "./seo";
 
 const input: SeoInput = {
   siteName: "クリストファー",
@@ -22,14 +24,18 @@ const input: SeoInput = {
       { name: "高橋", items: [] },
     ],
   },
-  groupLinks: ["https://youtube.com/channel/combo"],
-  memberLinks: [{ name: "齊藤木曜日", links: ["https://x.com/saitou"] }],
+  groupLinks: [{ href: "https://youtube.com/channel/combo" }],
+  memberLinks: [{ name: "齊藤木曜日", links: [{ href: "https://x.com/saitou" }] }],
 };
 
 it("toIsoDate は「年月日」表記の日付を ISO 8601 にする", () => {
   expect(toIsoDate("2026年7月21日")).toBe("2026-07-21");
   expect(toIsoDate("1998年12月3日")).toBe("1998-12-03");
+  expect(toIsoDate("2024年2月29日")).toBe("2024-02-29");
   expect(toIsoDate("2026年7月")).toBeUndefined();
+  expect(toIsoDate("1998年2月30日")).toBeUndefined();
+  expect(toIsoDate("1998年13月1日")).toBeUndefined();
+  expect(toIsoDate("2023年2月29日")).toBeUndefined();
   expect(toIsoDate(undefined)).toBeUndefined();
 });
 
@@ -37,6 +43,12 @@ it("shortCompanyName は前後の法人格を外す", () => {
   expect(shortCompanyName("株式会社ワタナベエンターテインメント")).toBe("ワタナベエンターテインメント");
   expect(shortCompanyName("ワタナベ株式会社")).toBe("ワタナベ");
   expect(shortCompanyName("ワタナベ")).toBe("ワタナベ");
+  expect(shortCompanyName("合同会社XYZ")).toBe("XYZ");
+  expect(shortCompanyName("一般社団法人XYZ")).toBe("XYZ");
+  expect(shortCompanyName("（株）XYZ")).toBe("XYZ");
+  expect(shortCompanyName("XYZ(株)")).toBe("XYZ");
+  expect(shortCompanyName("㈱XYZ")).toBe("XYZ");
+  expect(shortCompanyName("株式会社")).toBe("株式会社");
 });
 
 describe("homeMeta", () => {
@@ -57,7 +69,7 @@ describe("homeMeta", () => {
 });
 
 describe("homeJsonLd", () => {
-  const [website, group] = homeJsonLd(input)["@graph"] as Record<string, unknown>[];
+  const [website, group, agency] = homeJsonLd(input)["@graph"] as Record<string, unknown>[];
 
   it("サイトとコンビを結びつける", () => {
     expect(website).toMatchObject({ "@type": "WebSite", url: "https://example.com/", publisher: { "@id": "https://example.com/#group" } });
@@ -80,12 +92,27 @@ describe("homeJsonLd", () => {
       jobTitle: "お笑い芸人",
       birthDate: "1998-01-13",
       birthPlace: { "@type": "Place", name: "山梨県" },
-      affiliation: { "@type": "Organization", name: "株式会社ワタナベエンターテインメント" },
+      affiliation: { "@id": "https://example.com/#agency" },
       memberOf: { "@id": "https://example.com/#group" },
       sameAs: ["https://x.com/saitou"],
     });
     expect(takahashi).not.toHaveProperty("birthDate");
     expect(takahashi).not.toHaveProperty("sameAs");
+  });
+
+  it("所属事務所は 1 つの Organization にまとめ、正式名と短い名前を持たせる", () => {
+    expect(agency).toEqual({
+      "@type": "Organization",
+      "@id": "https://example.com/#agency",
+      name: "株式会社ワタナベエンターテインメント",
+      alternateName: "ワタナベエンターテインメント",
+    });
+    expect(group.description).toBe("ワタナベエンターテインメント所属のお笑いコンビ");
+  });
+
+  it("所属がなければ Organization を作らない", () => {
+    const graph = homeJsonLd({ ...input, profile: { ...input.profile, items: [] } })["@graph"] as Record<string, unknown>[];
+    expect(graph.some((node) => node["@type"] === "Organization")).toBe(false);
   });
 });
 
@@ -93,4 +120,18 @@ it("serializeJsonLd は < をエスケープし、JSON としては元の値に�
   const text = serializeJsonLd({ name: "</script><b>" });
   expect(text).not.toContain("<");
   expect(JSON.parse(text)).toEqual({ name: "</script><b>" });
+});
+
+describe("実際のプロフィールと links.ts", () => {
+  const markdown = readFileSync(new URL("../content/profile/index.md", import.meta.url), "utf8");
+  const labels = [...markdown.matchAll(/- label: (.+)/g)].map((match) => match[1].trim());
+  const names = [...markdown.matchAll(/- name: (.+)/g)].map((match) => match[1].trim());
+
+  it("SEO に使う見出しがプロフィールにある", () => {
+    for (const label of Object.values(SEO_LABELS)) expect(labels).toContain(label);
+  });
+
+  it("links.ts のメンバー名がプロフィールと同じ表記になっている", () => {
+    expect(memberLinks.map((member) => member.name)).toEqual(names);
+  });
 });

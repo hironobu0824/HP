@@ -49,7 +49,9 @@ GitHub ──(push で自動デプロイ)──> Cloudflare Workers
 プロフィールの Markdown と `src/data/links.ts` から組み立てる。値を二重に管理しない。
 
 - タイトルと説明文には「お笑いコンビ」、所属事務所、メンバー名を入れ、同名の人物や作品と区別する
-- JSON-LD は `WebSite` と `PerformingGroup`（メンバーは `Person`）。SNS は `sameAs` に入れる
+- JSON-LD は `WebSite` と `PerformingGroup`（メンバーは `Person`）、所属事務所の `Organization`。SNS は `sameAs` に入れる
+- 「お笑いコンビ」「お笑い芸人」の呼び方は `src/data/links.ts` の定数を使う
+- SEO に使うプロフィールの見出し（所属、結成、生年月日、出身地）とメンバー名の表記は、テストで実データと照合する
 
 ## ライブ情報の取得
 

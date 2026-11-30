@@ -16,7 +16,7 @@ import {
 } from "../data/links";
 import Layout from "../layouts/Layout.astro";
 import { loadSchedule } from "../lib/schedule";
-import { homeJsonLd, homeMeta, serializeJsonLd } from "../lib/seo";
+import { homeJsonLd, homeMeta, OG_IMAGE_PATH, serializeJsonLd } from "../lib/seo";
 
 export const prerender = false;
 
@@ -31,10 +31,10 @@ const seo = {
   siteName: SITE_NAME,
   siteNameEn: SITE_NAME_EN,
   siteUrl: new URL("/", Astro.site),
-  imageUrl: new URL("/og.jpg", Astro.site),
+  imageUrl: new URL(OG_IMAGE_PATH, Astro.site),
   profile: profile.data,
-  groupLinks: comboLinks.map((link) => link.href),
-  memberLinks: memberLinks.map(({ name, links }) => ({ name, links: links.map((link) => link.href) })),
+  groupLinks: comboLinks,
+  memberLinks,
 };
 const meta = homeMeta(seo);
 ---

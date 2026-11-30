@@ -1,5 +1,7 @@
 // 検索エンジン向けのタイトル、説明文、構造化データ（JSON-LD）を組み立てる
 
+import { GROUP_KIND, MEMBER_JOB } from "../data/links";
+
 export type ProfileItem = { label: string; value: string };
 
 export type SeoProfile = {
@@ -13,37 +15,66 @@ export type SeoInput = {
   siteUrl: URL;
   imageUrl: URL;
   profile: SeoProfile;
-  /** コンビの公式アカウントの URL */
-  groupLinks: string[];
-  /** メンバー名ごとの公式アカウントの URL */
-  memberLinks: { name: string; links: string[] }[];
+  /** コンビの公式アカウント */
+  groupLinks: { href: string }[];
+  /** メンバー名ごとの公式アカウント。名前はプロフィールと同じ表記にする */
+  memberLinks: { name: string; links: { href: string }[] }[];
 };
+
+/** SEO に使うプロフィールの見出し。変えるときはプロフィールの Markdown も合わせる */
+export const SEO_LABELS = {
+  agency: "所属",
+  founded: "結成",
+  birthDate: "生年月日",
+  birthPlace: "出身地",
+} as const;
+
+/** OGP と構造化データで共通に使う画像 */
+export const OG_IMAGE_PATH = "/og.jpg";
 
 const findValue = (items: ProfileItem[], label: string) =>
   items.find((item) => item.label === label)?.value;
 
-/** 「2026年7月21日」を「2026-07-21」にする。読めなければ undefined */
+/** 「2026年7月21日」を「2026-07-21」にする。読めない日付や存在しない日付は undefined */
 export function toIsoDate(value: string | undefined): string | undefined {
   const match = value?.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
   if (!match) return undefined;
-  const [, year, month, day] = match;
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return undefined;
+  }
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** 検索結果で見せる名前から「株式会社」などの法人格を外す */
+const LEGAL_FORMS = "株式会社|有限会社|合同会社|合資会社|合名会社|一般社団法人|一般財団法人|[（(][株有][）)]|㈱|㈲";
+const LEGAL_FORM_PATTERN = new RegExp(`^(?:${LEGAL_FORMS})\\s*|\\s*(?:${LEGAL_FORMS})$`, "g");
+
+/** 検索結果で見せる名前から「株式会社」などの法人格を外す。外すと何も残らなければそのまま返す */
 export function shortCompanyName(name: string): string {
-  return name.replace(/^(株式会社|有限会社)\s*|\s*(株式会社|有限会社)$/g, "");
+  return name.replace(LEGAL_FORM_PATTERN, "").trim() || name;
+}
+
+/** 所属事務所の正式名と、法人格を外した名前 */
+function agencyOf(profile: SeoProfile) {
+  const name = findValue(profile.items, SEO_LABELS.agency);
+  return name ? { name, shortName: shortCompanyName(name) } : undefined;
+}
+
+/** 「〇〇所属のお笑いコンビ」 */
+function groupSummary(profile: SeoProfile) {
+  const agency = agencyOf(profile);
+  return `${agency ? `${agency.shortName}所属の` : ""}${GROUP_KIND}`;
 }
 
 /** トップページのタイトルと説明文。同名の人物や作品と区別できる言葉を入れる */
 export function homeMeta({ siteName, profile }: Pick<SeoInput, "siteName" | "profile">) {
-  const agency = findValue(profile.items, "所属");
-  const agencyName = agency ? shortCompanyName(agency) : undefined;
+  const agency = agencyOf(profile);
   const memberNames = profile.members.map((member) => member.name).join("・");
 
-  const title = `${siteName}（お笑いコンビ）公式サイト${agencyName ? ` | ${agencyName}` : ""}`;
+  const title = `${siteName}（${GROUP_KIND}）公式サイト${agency ? ` | ${agency.shortName}` : ""}`;
   const description =
-    `${agencyName ? `${agencyName}所属の` : ""}お笑いコンビ「${siteName}」` +
+    `${groupSummary(profile)}「${siteName}」` +
     `${memberNames ? `（${memberNames}）` : ""}の公式サイト。` +
     "ライブの出演情報、プロフィール、各種リンクを掲載しています。";
   return { title, description };
@@ -53,22 +84,21 @@ export function homeMeta({ siteName, profile }: Pick<SeoInput, "siteName" | "pro
 export function homeJsonLd(input: SeoInput) {
   const { siteName, siteNameEn, siteUrl, imageUrl, profile, groupLinks, memberLinks } = input;
   const groupId = new URL("#group", siteUrl).href;
-  const agency = findValue(profile.items, "所属");
-  const agencyName = agency ? shortCompanyName(agency) : undefined;
-  const affiliation = agency ? { "@type": "Organization", name: agency } : undefined;
+  const agencyId = new URL("#agency", siteUrl).href;
+  const agency = agencyOf(profile);
+  const hrefs = (links: { href: string }[]) => (links.length > 0 ? links.map((link) => link.href) : undefined);
 
   const members = profile.members.map((member) => {
-    const links = memberLinks.find((entry) => entry.name === member.name)?.links ?? [];
-    const birthPlace = findValue(member.items, "出身地");
+    const birthPlace = findValue(member.items, SEO_LABELS.birthPlace);
     return compact({
       "@type": "Person",
       name: member.name,
-      jobTitle: "お笑い芸人",
-      birthDate: toIsoDate(findValue(member.items, "生年月日")),
+      jobTitle: MEMBER_JOB,
+      birthDate: toIsoDate(findValue(member.items, SEO_LABELS.birthDate)),
       birthPlace: birthPlace ? { "@type": "Place", name: birthPlace } : undefined,
-      affiliation,
+      affiliation: agency ? { "@id": agencyId } : undefined,
       memberOf: { "@id": groupId },
-      sameAs: links.length > 0 ? links : undefined,
+      sameAs: hrefs(memberLinks.find((entry) => entry.name === member.name)?.links ?? []),
     });
   });
 
@@ -88,13 +118,23 @@ export function homeJsonLd(input: SeoInput) {
         "@id": groupId,
         name: siteName,
         alternateName: siteNameEn,
-        description: `${agencyName ? `${agencyName}所属の` : ""}お笑いコンビ`,
+        description: groupSummary(profile),
         url: siteUrl.href,
         image: imageUrl.href,
-        foundingDate: toIsoDate(findValue(profile.items, "結成")),
+        foundingDate: toIsoDate(findValue(profile.items, SEO_LABELS.founded)),
         member: members,
-        sameAs: groupLinks.length > 0 ? groupLinks : undefined,
+        sameAs: hrefs(groupLinks),
       }),
+      ...(agency
+        ? [
+            compact({
+              "@type": "Organization",
+              "@id": agencyId,
+              name: agency.name,
+              alternateName: agency.shortName !== agency.name ? agency.shortName : undefined,
+            }),
+          ]
+        : []),
     ],
   };
 }
