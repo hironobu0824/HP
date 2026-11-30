@@ -1,6 +1,6 @@
 // 検索エンジン向けのタイトル、説明文、構造化データ（JSON-LD）を組み立てる
 
-import { GROUP_KIND, MEMBER_JOB } from "../data/links";
+import { GROUP_KIND, MEMBER_JOB, SITE_CONTENTS } from "../data/links";
 
 export type ProfileItem = { label: string; value: string };
 
@@ -37,7 +37,8 @@ const findValue = (items: ProfileItem[], label: string) =>
 
 /** 「2026年7月21日」を「2026-07-21」にする。読めない日付や存在しない日付は undefined */
 export function toIsoDate(value: string | undefined): string | undefined {
-  const match = value?.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+  // 全角数字や空白が混ざっていても読む
+  const match = value?.normalize("NFKC").replace(/\s/g, "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
   if (!match) return undefined;
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -76,7 +77,7 @@ export function homeMeta({ siteName, profile }: Pick<SeoInput, "siteName" | "pro
   const description =
     `${groupSummary(profile)}「${siteName}」` +
     `${memberNames ? `（${memberNames}）` : ""}の公式サイト。` +
-    "ライブの出演情報、プロフィール、各種リンクを掲載しています。";
+    SITE_CONTENTS;
   return { title, description };
 }
 

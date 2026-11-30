@@ -36,6 +36,8 @@ it("toIsoDate は「年月日」表記の日付を ISO 8601 にする", () => {
   expect(toIsoDate("1998年2月30日")).toBeUndefined();
   expect(toIsoDate("1998年13月1日")).toBeUndefined();
   expect(toIsoDate("2023年2月29日")).toBeUndefined();
+  expect(toIsoDate("２０２６年７月２１日")).toBe("2026-07-21");
+  expect(toIsoDate("2026年 7月 21日")).toBe("2026-07-21");
   expect(toIsoDate(undefined)).toBeUndefined();
 });
 
@@ -124,11 +126,19 @@ it("serializeJsonLd は < をエスケープし、JSON としては元の値に�
 
 describe("実際のプロフィールと links.ts", () => {
   const markdown = readFileSync(new URL("../content/profile/index.md", import.meta.url), "utf8");
-  const labels = [...markdown.matchAll(/- label: (.+)/g)].map((match) => match[1].trim());
-  const names = [...markdown.matchAll(/- name: (.+)/g)].map((match) => match[1].trim());
+  const labelsIn = (text: string) => [...text.matchAll(/- label: (.+)/g)].map((match) => match[1].trim());
+  const [groupPart, membersPart] = markdown.split(/^members:/m);
+  const memberParts = membersPart.split(/^\s*- name: /m).slice(1);
+  const names = memberParts.map((part) => part.split("\n")[0].trim());
 
-  it("SEO に使う見出しがプロフィールにある", () => {
-    for (const label of Object.values(SEO_LABELS)) expect(labels).toContain(label);
+  it("コンビの見出しに所属と結成がある", () => {
+    expect(labelsIn(groupPart)).toEqual(expect.arrayContaining([SEO_LABELS.agency, SEO_LABELS.founded]));
+  });
+
+  it("各メンバーの見出しに生年月日と出身地がある", () => {
+    for (const part of memberParts) {
+      expect(labelsIn(part)).toEqual(expect.arrayContaining([SEO_LABELS.birthDate, SEO_LABELS.birthPlace]));
+    }
   });
 
   it("links.ts のメンバー名がプロフィールと同じ表記になっている", () => {

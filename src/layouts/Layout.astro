@@ -3,7 +3,7 @@ import "@fontsource-variable/noto-sans-jp";
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
 import Header from "../components/Header.astro";
-import { GROUP_KIND, SITE_NAME } from "../data/links";
+import { GROUP_KIND, SITE_CONTENTS, SITE_NAME } from "../data/links";
 import { OG_IMAGE_PATH } from "../lib/seo";
 
 type Props = (
@@ -25,7 +25,7 @@ type Props = (
 const {
   title,
   fullTitle,
-  description = `${GROUP_KIND}「${SITE_NAME}」の公式サイト。ライブの出演情報、プロフィール、各種リンクを掲載しています。`,
+  description = `${GROUP_KIND}「${SITE_NAME}」の公式サイト。${SITE_CONTENTS}`,
   noindex = false,
 } = Astro.props;
 

@@ -4,6 +4,8 @@ export const SITE_NAME_EN = "CHRISTOPHER";
 // 検索エンジン向けの説明やタイトルに使う、コンビと芸人の呼び方
 export const GROUP_KIND = "お笑いコンビ";
 export const MEMBER_JOB = "お笑い芸人";
+// ページの説明文の後半
+export const SITE_CONTENTS = "ライブの出演情報、プロフィール、各種リンクを掲載しています。";
 
 // チャンネル ID の先頭 UC を UU に変えると、アップロード動画の再生リストになる
 export const YOUTUBE_UPLOADS_PLAYLIST = "UUm3o-x-KILHHeNEsn5O8W2Q";
