@@ -186,6 +186,17 @@ describe("parseDescription", () => {
     });
   });
 
+  it("曜日か見出しの付いた日付を説明文から消す", () => {
+    expect(parseDescription("日時:12月4日（金）\n開場19:00開演19:30").description).toBeNull();
+    expect(parseDescription("2026年12月06日(日)\n物販あり").description).toBe("物販あり");
+    expect(parseDescription("⭐️大喜利賞1,000円🗓️ 11月6日(金) ⏰ 開場19:40").description).toBe("⭐️大喜利賞1,000円");
+    expect(parseDescription("日程：１２月４日").description).toBeNull();
+  });
+
+  it("曜日も見出しもない日付は消さない", () => {
+    expect(parseDescription("12月4日にグッズ発売").description).toBe("12月4日にグッズ発売");
+  });
+
   it("区切りのない語は項目として読まない", () => {
     expect(parseDescription("料金表はこちら").price).toBeNull();
     expect(parseDescription("料金表はこちら").description).toBe("料金表はこちら");

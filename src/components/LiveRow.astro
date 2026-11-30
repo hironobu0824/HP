@@ -64,31 +64,35 @@ const description = event.description ? splitForPreview(event.description) : nul
           </>
         )
       }
+      {
+        description && (
+          <>
+            <dt class="md:text-xs">備考</dt>
+            <dd class="whitespace-pre-line">
+              {description.rest ? (
+                <details class="group">
+                  <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    <LinkedText text={description.preview} />
+                    <span class="group-open:hidden">…</span>
+                    <span class="ml-1 font-semibold text-accent underline group-open:hidden">続きを読む</span>
+                  </summary>
+                  <LinkedText text={description.rest} />
+                  <button
+                    type="button"
+                    onclick="this.closest('details').open = false"
+                    class="mt-2 block cursor-pointer font-semibold text-accent underline"
+                  >
+                    閉じる
+                  </button>
+                </details>
+              ) : (
+                <LinkedText text={description.preview} />
+              )}
+            </dd>
+          </>
+        )
+      }
     </dl>
-    {
-      description &&
-        (description.rest ? (
-          <details class="group mt-3 text-sm whitespace-pre-line">
-            <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <LinkedText text={description.preview} />
-              <span class="group-open:hidden">…</span>
-              <span class="ml-1 font-semibold text-accent underline group-open:hidden">続きを読む</span>
-            </summary>
-            <LinkedText text={description.rest} />
-            <button
-              type="button"
-              onclick="this.closest('details').open = false"
-              class="mt-2 block cursor-pointer font-semibold text-accent underline"
-            >
-              閉じる
-            </button>
-          </details>
-        ) : (
-          <p class="mt-3 text-sm whitespace-pre-line">
-            <LinkedText text={description.preview} />
-          </p>
-        ))
-    }
   </div>
   {
     showTicket && event.ticketUrl && (

@@ -160,6 +160,16 @@ function extractLinks(text: string): { links: string[]; text: string } {
   };
 }
 
+// 「日時:12月4日（金）」「2026年12月06日(日)」「🗓️ 11月6日(金)」のような日付。
+// 「12月4日に発売」のような文を消さないよう、曜日か「日時」などの見出しが付いたものだけを読む
+const DATE = `(?:${DIGITS}{4}年)?${DIGITS}{1,2}月${DIGITS}{1,2}日`;
+const WEEKDAY = "[(（][月火水木金土日](?:・?祝)?[)）]";
+const DATE_LABEL = "(?:🗓️?|📅|📆)?[^\\S\\n]*(?:日時|日付|日程|開催日)[^\\S\\n]*[:：]?";
+const DATE_PATTERN = new RegExp(
+  `(?:${DATE_LABEL}[^\\S\\n]*${DATE}(?:[^\\S\\n]*${WEEKDAY})?|(?:(?:🗓️?|📅|📆)[^\\S\\n]*)?${DATE}[^\\S\\n]*${WEEKDAY})`,
+  "gu",
+);
+
 // 項目を取り除いたあとに残る記号と空行を片付ける
 function cleanUpRemainder(text: string): string {
   return text
@@ -236,6 +246,8 @@ export function parseDescription(raw: string | undefined): ParsedDescription {
   const links = extractLinks(remainder);
   parsed.links = links.links;
   remainder = links.text;
+  // 日付はカレンダーの予定に入っているため、説明文には残さない
+  remainder = remainder.replace(DATE_PATTERN, "");
 
   const changed = remainder !== before || parsed.performers !== null;
   parsed.description = (changed ? cleanUpRemainder(remainder) : remainder) || null;

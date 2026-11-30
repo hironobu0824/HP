@@ -100,7 +100,7 @@ export function toLiveEvent(item: GoogleEvent): LiveEvent | null {
 }
 
 function cacheKey(range: ScheduleRange): string {
-  return typeof range === "string" ? `schedule:v8:${range}` : `schedule:v8:month:${range.month}`;
+  return typeof range === "string" ? `schedule:v9:${range}` : `schedule:v9:month:${range.month}`;
 }
 
 function timeWindow(range: ScheduleRange, now: Date): { timeMin: string; timeMax?: string } {
