@@ -12,8 +12,8 @@ export type SeoProfile = {
 export type SeoInput = {
   siteName: string;
   siteNameEn: string;
-  siteUrl: URL;
-  imageUrl: URL;
+  /** サイトのルート（Astro.site） */
+  site: URL;
   profile: SeoProfile;
   /** コンビの公式アカウント */
   groupLinks: { href: string }[];
@@ -29,8 +29,10 @@ export const SEO_LABELS = {
   birthPlace: "出身地",
 } as const;
 
-/** OGP と構造化データで共通に使う画像 */
-export const OG_IMAGE_PATH = "/og.jpg";
+/** OGP と構造化データで共通に使う画像の URL */
+export function ogImageUrl(site: URL | undefined): URL {
+  return new URL("/og.jpg", site);
+}
 
 const findValue = (items: ProfileItem[], label: string) =>
   items.find((item) => item.label === label)?.value;
@@ -56,37 +58,41 @@ export function shortCompanyName(name: string): string {
   return name.replace(LEGAL_FORM_PATTERN, "").trim() || name;
 }
 
+type Agency = { name: string; shortName: string } | undefined;
+
 /** 所属事務所の正式名と、法人格を外した名前 */
-function agencyOf(profile: SeoProfile) {
+function agencyOf(profile: SeoProfile): Agency {
   const name = findValue(profile.items, SEO_LABELS.agency);
   return name ? { name, shortName: shortCompanyName(name) } : undefined;
 }
 
 /** 「〇〇所属のお笑いコンビ」 */
-function groupSummary(profile: SeoProfile) {
-  const agency = agencyOf(profile);
-  return `${agency ? `${agency.shortName}所属の` : ""}${GROUP_KIND}`;
+const groupSummary = (agency: Agency) => `${agency ? `${agency.shortName}所属の` : ""}${GROUP_KIND}`;
+
+/** トップページのタイトル、説明文、構造化データ */
+export function homeSeo(input: SeoInput) {
+  const agency = agencyOf(input.profile);
+  return { ...homeMeta(input, agency), jsonLd: homeJsonLd(input, agency) };
 }
 
-/** トップページのタイトルと説明文。同名の人物や作品と区別できる言葉を入れる */
-export function homeMeta({ siteName, profile }: Pick<SeoInput, "siteName" | "profile">) {
-  const agency = agencyOf(profile);
+/** タイトルと説明文。同名の人物や作品と区別できる言葉を入れる */
+function homeMeta({ siteName, profile }: SeoInput, agency: Agency) {
   const memberNames = profile.members.map((member) => member.name).join("・");
 
-  const title = `${siteName}（${GROUP_KIND}）公式サイト${agency ? ` | ${agency.shortName}` : ""}`;
+  const title = `${siteName}（${GROUP_KIND}）公式サイト`;
   const description =
-    `${groupSummary(profile)}「${siteName}」` +
+    `${groupSummary(agency)}「${siteName}」` +
     `${memberNames ? `（${memberNames}）` : ""}の公式サイト。` +
     SITE_CONTENTS;
   return { title, description };
 }
 
-/** トップページに埋め込む構造化データ */
-export function homeJsonLd(input: SeoInput) {
-  const { siteName, siteNameEn, siteUrl, imageUrl, profile, groupLinks, memberLinks } = input;
+/** 構造化データ */
+function homeJsonLd(input: SeoInput, agency: Agency) {
+  const { siteName, siteNameEn, site, profile, groupLinks, memberLinks } = input;
+  const siteUrl = new URL("/", site);
   const groupId = new URL("#group", siteUrl).href;
   const agencyId = new URL("#agency", siteUrl).href;
-  const agency = agencyOf(profile);
   const hrefs = (links: { href: string }[]) => (links.length > 0 ? links.map((link) => link.href) : undefined);
 
   const members = profile.members.map((member) => {
@@ -119,9 +125,9 @@ export function homeJsonLd(input: SeoInput) {
         "@id": groupId,
         name: siteName,
         alternateName: siteNameEn,
-        description: groupSummary(profile),
+        description: groupSummary(agency),
         url: siteUrl.href,
-        image: imageUrl.href,
+        image: ogImageUrl(site).href,
         foundingDate: toIsoDate(findValue(profile.items, SEO_LABELS.founded)),
         member: members,
         sameAs: hrefs(groupLinks),

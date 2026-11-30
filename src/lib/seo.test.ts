@@ -1,13 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { memberLinks } from "../data/links";
-import { homeJsonLd, homeMeta, SEO_LABELS, serializeJsonLd, shortCompanyName, toIsoDate, type SeoInput } from "./seo";
+import { homeSeo, SEO_LABELS, serializeJsonLd, shortCompanyName, toIsoDate, type SeoInput } from "./seo";
 
 const input: SeoInput = {
   siteName: "クリストファー",
   siteNameEn: "CHRISTOPHER",
-  siteUrl: new URL("https://example.com/"),
-  imageUrl: new URL("https://example.com/og.jpg"),
+  site: new URL("https://example.com/"),
   profile: {
     items: [
       { label: "結成", value: "2026年7月21日" },
@@ -53,10 +52,10 @@ it("shortCompanyName は前後の法人格を外す", () => {
   expect(shortCompanyName("株式会社")).toBe("株式会社");
 });
 
-describe("homeMeta", () => {
-  it("タイトルと説明文に、コンビであること、事務所、メンバー名を入れる", () => {
-    const { title, description } = homeMeta(input);
-    expect(title).toBe("クリストファー（お笑いコンビ）公式サイト | ワタナベエンターテインメント");
+describe("homeSeo のタイトルと説明文", () => {
+  it("タイトルにコンビであること、説明文に事務所とメンバー名を入れる", () => {
+    const { title, description } = homeSeo(input);
+    expect(title).toBe("クリストファー（お笑いコンビ）公式サイト");
     expect(description).toBe(
       "ワタナベエンターテインメント所属のお笑いコンビ「クリストファー」（齊藤木曜日・高橋）の公式サイト。" +
         "ライブの出演情報、プロフィール、各種リンクを掲載しています。",
@@ -64,14 +63,14 @@ describe("homeMeta", () => {
   });
 
   it("所属がなければ事務所名を省く", () => {
-    const { title, description } = homeMeta({ ...input, profile: { items: [], members: [] } });
+    const { title, description } = homeSeo({ ...input, profile: { items: [], members: [] } });
     expect(title).toBe("クリストファー（お笑いコンビ）公式サイト");
     expect(description.startsWith("お笑いコンビ「クリストファー」の公式サイト。")).toBe(true);
   });
 });
 
-describe("homeJsonLd", () => {
-  const [website, group, agency] = homeJsonLd(input)["@graph"] as Record<string, unknown>[];
+describe("homeSeo の構造化データ", () => {
+  const [website, group, agency] = homeSeo(input).jsonLd["@graph"] as Record<string, unknown>[];
 
   it("サイトとコンビを結びつける", () => {
     expect(website).toMatchObject({ "@type": "WebSite", url: "https://example.com/", publisher: { "@id": "https://example.com/#group" } });
@@ -113,7 +112,7 @@ describe("homeJsonLd", () => {
   });
 
   it("所属がなければ Organization を作らない", () => {
-    const graph = homeJsonLd({ ...input, profile: { ...input.profile, items: [] } })["@graph"] as Record<string, unknown>[];
+    const graph = homeSeo({ ...input, profile: { ...input.profile, items: [] } }).jsonLd["@graph"] as Record<string, unknown>[];
     expect(graph.some((node) => node["@type"] === "Organization")).toBe(false);
   });
 });
