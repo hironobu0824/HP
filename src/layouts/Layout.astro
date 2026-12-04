@@ -45,6 +45,8 @@ const image = ogImageUrl(Astro.site);
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={image} />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Google Search Console の所有権確認。確認後も消さない（消すと所有権が外れる） -->
+    <meta name="google-site-verification" content="8u9Snx2iB1j3j4ps66wHa09eMtOhsIISC4VcmoKkH_Q" />
     <slot name="head" />
   </head>
   <body class="flex min-h-dvh flex-col">
