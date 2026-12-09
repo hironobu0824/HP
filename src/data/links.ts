@@ -12,7 +12,7 @@ export const YOUTUBE_UPLOADS_PLAYLIST = "UUm3o-x-KILHHeNEsn5O8W2Q";
 
 export const CONTACT_EMAIL = "mokuyoubi.takahashi1998@gmail.com";
 
-export type SocialService = "x" | "instagram" | "youtube";
+export type SocialService = "x" | "instagram" | "youtube" | "spotify" | "standfm";
 
 export type SocialLinkItem = {
   service: SocialService;
@@ -27,6 +27,18 @@ export const comboLinks: SocialLinkItem[] = [
     name: SITE_NAME,
     detail: "クリストファー公式",
     href: "https://youtube.com/channel/UCm3o-x-KILHHeNEsn5O8W2Q",
+  },
+  {
+    service: "spotify",
+    name: SITE_NAME,
+    detail: "クリストファーのトルティーラジオ",
+    href: "https://open.spotify.com/show/1yQZ9dwg2k1zWP14UjaL98",
+  },
+  {
+    service: "standfm",
+    name: SITE_NAME,
+    detail: "クリストファーのトルティーラジオ",
+    href: "https://stand.fm/channels/6b19446222f18d75af99c5ff",
   },
 ];
 
